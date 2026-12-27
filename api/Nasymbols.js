@@ -10,7 +10,7 @@ module.exports = async function handler(req, res) {
 
   // 50 popular Nasdaq stocks
   const symbols = [
-    'AAPL', 'MSFT', 'GOOGL', 'GOOG', 'AMZN', 'NVDA', 'META', 'TSLA', 'AVGO', 'AMD',
+    'AAPL', 'MSFT', 'GOOGL', 'SPCX', 'AMZN', 'ANT', 'NVDA', 'META', 'TSLA', 'AVGO', 'AMD',
     'NFLX', 'COST', 'PEP', 'ADBE', 'CSCO', 'QCOM', 'TXN', 'INTU', 'AMAT', 'CRM',
     'INTC', 'CMCSA', 'AMGN', 'HON', 'SBUX', 'GILD', 'MDLZ', 'ADI', 'VRTX', 'REGN',
     'LRCX', 'MU', 'KLAC', 'PANW', 'SNPS', 'CDNS', 'ASML', 'MELI', 'MRVL', 'NXPI',
