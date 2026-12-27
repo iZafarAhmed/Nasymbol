@@ -61,23 +61,22 @@ async function fetchAllQuotes() {
   const list = j.quoteResponse && j.quoteResponse.result;
   if (!Array.isArray(list) || !list.length) throw new Error('Quote returned empty');
 
-  const order = new Map(SYMBOLS.map((s, i) => [s, i]));
-  const records = list.map(q => {
+  return list.map(q => {
     const price = q.regularMarketPrice ?? 0;
     const ch = q.regularMarketChange ?? 0;
     const pct = q.regularMarketChangePercent ?? 0;
+    const capRaw = Number(q.marketCap) || 0; // raw number kept for sorting
     return {
       ticker: [q.symbol, q.shortName || q.longName || q.symbol],
       lastSale: '$' + price.toFixed(2),
       change: sign(ch),
       pctChange: sign(pct) + '%',
       deltaIndicator: ch >= 0 ? 'up' : 'down',
-      marketCap: fmtCap(q.marketCap),
+      marketCap: fmtCap(capRaw),
+      marketCapRaw: capRaw,
       url: '/market-activity/stocks/' + q.symbol.toLowerCase()
     };
   });
-  records.sort((a, b) => (order.get(a.ticker[0]) ?? 99) - (order.get(b.ticker[0]) ?? 99));
-  return records;
 }
 
 // Fallback path: your proven v8/chart endpoint, market cap = price × shares
@@ -95,13 +94,15 @@ async function fetchChartFallback() {
     const prevClose = meta.chartPreviousClose ?? price;
     const change = price - prevClose;
     const pct = prevClose !== 0 ? (change / prevClose) * 100 : 0;
+    const capRaw = price * (SHARES_B[symbol] || 0) * 1e9;
     return {
       ticker: [symbol, meta.shortName || meta.longName || symbol],
       lastSale: '$' + price.toFixed(2),
       change: sign(change),
       pctChange: sign(pct) + '%',
       deltaIndicator: change >= 0 ? 'up' : 'down',
-      marketCap: fmtCap(price * (SHARES_B[symbol] || 0) * 1e9),
+      marketCap: fmtCap(capRaw),
+      marketCapRaw: capRaw,
       url: '/market-activity/stocks/' + symbol.toLowerCase()
     };
   }
@@ -134,6 +135,9 @@ module.exports = async function handler(req, res) {
       records = await fetchChartFallback();
     }
     if (!records.length) throw new Error('Could not fetch any stock data');
+
+    // Sort by market cap: highest → lowest (unknown caps sink to the bottom)
+    records.sort((a, b) => (b.marketCapRaw || 0) - (a.marketCapRaw || 0));
 
     res.status(200).json({
       data: {
