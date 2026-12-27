@@ -7,38 +7,43 @@ module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   try {
-    // Yahoo Finance API (Free, no API key, works perfectly on Vercel)
-    const symbols = 'AAPL,MSFT,GOOGL,AMZN,TSLA,NVDA,META';
-    const response = await fetch(`https://query1.finance.yahoo.com/v7/finance/quote?symbols=${symbols}`, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-        'Accept': 'application/json'
-      }
-    });
-
-    if (!response.ok) throw new Error(`Yahoo API responded with status: ${response.status}`);
+    const symbols = ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'TSLA', 'NVDA', 'META'];
     
-    const json = await response.json();
-    const results = json.quoteResponse?.result || [];
+    // Fetch all stocks in parallel using Yahoo's OPEN v8 chart endpoint
+    const promises = symbols.map(async (symbol) => {
+      const response = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${symbol}`, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+          'Accept': 'application/json'
+        }
+      });
 
-    if (results.length === 0) throw new Error('No data returned from Yahoo Finance');
-
-    // Transform Yahoo data to match your extension's exact expected format
-    const records = results.map(stock => {
-      const change = stock.regularMarketChange ?? 0;
-      const pct = stock.regularMarketChangePercent ?? 0;
+      if (!response.ok) throw new Error(`Yahoo API error for ${symbol}: ${response.status}`);
       
+      const json = await response.json();
+      const meta = json.chart?.result?.[0]?.meta;
+      
+      if (!meta) throw new Error(`No data found for ${symbol}`);
+
+      const price = meta.regularMarketPrice ?? 0;
+      const prevClose = meta.chartPreviousClose ?? price;
+      const change = price - prevClose;
+      const pct = prevClose !== 0 ? (change / prevClose) * 100 : 0;
+
+      // Format exactly how your Chrome extension expects it
       return {
-        ticker: [stock.symbol, stock.shortName || stock.symbol],
-        lastSale: `$${(stock.regularMarketPrice ?? 0).toFixed(2)}`,
+        ticker: [symbol, meta.shortName || meta.longName || symbol],
+        lastSale: `$${price.toFixed(2)}`,
         change: `${change >= 0 ? '+' : ''}${change.toFixed(2)}`,
         pctChange: `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`,
         deltaIndicator: change >= 0 ? 'up' : 'down',
-        url: `/market-activity/stocks/${stock.symbol.toLowerCase()}`
+        url: `/market-activity/stocks/${symbol.toLowerCase()}`
       };
     });
 
-    // Return the exact structure your extension expects
+    // Wait for all 7 stocks to load
+    const records = await Promise.all(promises);
+
     res.status(200).json({
       data: {
         date: `Data as of ${new Date().toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'medium', timeStyle: 'short' })} ET`,
