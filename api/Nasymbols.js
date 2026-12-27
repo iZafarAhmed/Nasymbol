@@ -1,47 +1,56 @@
-// api/Nasymbols.js
-
-export default async function handler(req, res) {
-  // 1. Set CORS headers so your Chrome Extension can access this API
+module.exports = async function handler(req, res) {
+  // Allow your Chrome extension to access this API
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
-  // Handle preflight requests
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
-  }
+  if (req.method === 'OPTIONS') return res.status(200).end();
 
   try {
-    // 2. Fetch from Nasdaq with BROWSER HEADERS (Crucial!)
-    const response = await fetch('https://api.nasdaq.com/api/quote/list-type/nasdaq100', {
+    // Yahoo Finance API (Free, no API key, works perfectly on Vercel)
+    const symbols = 'AAPL,MSFT,GOOGL,AMZN,TSLA,NVDA,META';
+    const response = await fetch(`https://query1.finance.yahoo.com/v7/finance/quote?symbols=${symbols}`, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-        'Accept': 'application/json, text/plain, */*',
-        'Accept-Language': 'en-US,en;q=0.9',
-        'Origin': 'https://www.nasdaq.com',
-        'Referer': 'https://www.nasdaq.com/',
-        'Sec-Fetch-Dest': 'empty',
-        'Sec-Fetch-Mode': 'cors',
-        'Sec-Fetch-Site': 'same-site'
+        'Accept': 'application/json'
       }
     });
 
-    if (!response.ok) {
-      throw new Error(`Nasdaq API responded with status: ${response.status}`);
-    }
-
-    const data = await response.json();
+    if (!response.ok) throw new Error(`Yahoo API responded with status: ${response.status}`);
     
-    // 3. Return the data to your extension
-    res.status(200).json(data);
+    const json = await response.json();
+    const results = json.quoteResponse?.result || [];
+
+    if (results.length === 0) throw new Error('No data returned from Yahoo Finance');
+
+    // Transform Yahoo data to match your extension's exact expected format
+    const records = results.map(stock => {
+      const change = stock.regularMarketChange ?? 0;
+      const pct = stock.regularMarketChangePercent ?? 0;
+      
+      return {
+        ticker: [stock.symbol, stock.shortName || stock.symbol],
+        lastSale: `$${(stock.regularMarketPrice ?? 0).toFixed(2)}`,
+        change: `${change >= 0 ? '+' : ''}${change.toFixed(2)}`,
+        pctChange: `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`,
+        deltaIndicator: change >= 0 ? 'up' : 'down',
+        url: `/market-activity/stocks/${stock.symbol.toLowerCase()}`
+      };
+    });
+
+    // Return the exact structure your extension expects
+    res.status(200).json({
+      data: {
+        date: `Data as of ${new Date().toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'medium', timeStyle: 'short' })} ET`,
+        records: records
+      }
+    });
 
   } catch (error) {
-    // 4. Log the REAL error to Vercel logs so you can debug it
-    console.error('Fetch Error Details:', error);
-    
+    console.error('API Fetch Error:', error);
     res.status(500).json({ 
       error: 'Internal server error', 
-      message: error.message || 'Failed to fetch data from Nasdaq'
+      message: error.message 
     });
   }
 }
