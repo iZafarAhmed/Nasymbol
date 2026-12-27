@@ -1,7 +1,7 @@
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 
 const SYMBOLS = [
-  'AAPL', 'MSFT', 'GOOGL', 'GOOG', 'AMZN', 'NVDA', 'META', 'TSLA', 'AVGO', 'AMD',
+  'AAPL', 'MSFT', 'GOOGL', 'SPCX', 'ANT', 'AMZN', 'NVDA', 'META', 'TSLA', 'AVGO', 'AMD',
   'NFLX', 'COST', 'PEP', 'ADBE', 'CSCO', 'QCOM', 'TXN', 'INTU', 'AMAT', 'CRM',
   'INTC', 'CMCSA', 'AMGN', 'HON', 'SBUX', 'GILD', 'MDLZ', 'ADI', 'VRTX', 'REGN',
   'LRCX', 'MU', 'KLAC', 'PANW', 'SNPS', 'CDNS', 'ASML', 'MELI', 'MRVL', 'NXPI',
